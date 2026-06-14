@@ -1,4 +1,6 @@
-import { spawn } from "child_process";
+import { spawn, execFile } from "child_process";
+import { promisify } from "util";
+const execFileP = promisify(execFile);
 import { mkdtemp, readFile, readdir, stat, rm, access } from "fs/promises";
 import { constants } from "fs";
 import { tmpdir, homedir } from "os";
@@ -74,22 +76,14 @@ async function scanDirectory(dirPath, projectRoot, depth = 0) {
   return files;
 }
 
-const CLAUDE_BIN = "/Users/manojkumarmuthukumaran/.nvm/versions/node/v22.15.0/bin/claude";
-const CODEX_BIN = "/Users/manojkumarmuthukumaran/.nvm/versions/node/v22.15.0/bin/codex";
 const activeChildren = new Set();
 
 let claudeAvailable = false;
 let codexAvailable = false;
 
 async function detectCLIs() {
-  try {
-    await access(CLAUDE_BIN, constants.X_OK);
-    claudeAvailable = true;
-  } catch {}
-  try {
-    await access(CODEX_BIN, constants.X_OK);
-    codexAvailable = true;
-  } catch {}
+  try { await execFileP("which", ["claude"]); claudeAvailable = true; } catch {}
+  try { await execFileP("which", ["codex"]);  codexAvailable = true; } catch {}
   console.log(`CLIs detected — claude: ${claudeAvailable}, codex: ${codexAvailable}`);
 }
 
@@ -179,7 +173,7 @@ function runCommand(file, args, options = {}) {
 
 async function invokeClaude(prompt, timeout = 300000) {
   const { stdout } = await runCommand(
-    CLAUDE_BIN,
+    "claude",
     ["-p", prompt, "--dangerously-skip-permissions"],
     { timeout }
   );
@@ -192,7 +186,7 @@ async function invokeCodex(prompt, timeout = 300000) {
     outputDir = await mkdtemp(join(tmpdir(), "agent-collab-codex-"));
     const outputFile = join(outputDir, "last-message.txt");
     const { stdout } = await runCommand(
-      CODEX_BIN,
+      "codex",
       ["exec", "--skip-git-repo-check", "--output-last-message", outputFile, prompt],
       { timeout }
     );
